@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>舒爾特方格</title>
+<style>
+    /* 定義莫蘭迪色系變數 */
+    :root {
+        --bg-color: #E8EBE9;       /* 柔和灰綠背景 */
+        --grid-bg: #9BA4B5;        /* 莫蘭迪藍灰方格 */
+        --grid-text: #FFFFFF;      /* 方格文字顏色 */
+        --btn-start: #8CA19E;      /* 莫蘭迪綠按鈕 */
+        --btn-start-hover: #788C89;
+        --btn-stop: #C59A96;       /* 莫蘭迪粉/磚紅按鈕 (提示停止) */
+        --btn-stop-hover: #AF8582;
+        --text-main: #5C666F;      /* 主文字色 */
+        --modal-overlay: rgba(82, 90, 94, 0.6); /* 彈出視窗遮罩色 */
+        --modal-bg: #F4F5F4;       /* 彈出視窗背景 */
+    }
+
+    body {
+        font-family: 'Helvetica Neue', Arial, 'Microsoft JhengHei', sans-serif;
+        background-color: var(--bg-color);
+        color: var(--text-main);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        margin: 0;
+    }
+
+    h1 {
+        margin-bottom: 5px;
+        color: var(--text-main);
+        letter-spacing: 2px;
+    }
+
+    .instructions {
+        font-size: 0.9rem;
+        color: #7A858C;
+        margin-bottom: 20px;
+    }
+
+    .controls {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        margin-bottom: 25px;
+    }
+
+    #time-display {
+        font-size: 2rem;
+        font-weight: bold;
+        margin-bottom: 15px;
+        color: var(--text-main);
+        font-variant-numeric: tabular-nums; /* 讓數字寬度固定，計時不抖動 */
+    }
+
+    button {
+        background-color: var(--btn-start);
+        color: white;
+        border: none;
+        padding: 12px 30px;
+        font-size: 1.1rem;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background-color 0.3s, transform 0.1s;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        letter-spacing: 1px;
+    }
+
+    button:active {
+        transform: scale(0.97);
+    }
+
+    button.playing {
+        background-color: var(--btn-stop);
+    }
+    button.playing:hover {
+        background-color: var(--btn-stop-hover);
+    }
+
+    /* 5x5 方格設計 */
+    .grid-container {
+        display: grid;
+        grid-template-columns: repeat(5, 65px);
+        grid-template-rows: repeat(5, 65px);
+        gap: 8px;
+        margin-bottom: 20px;
+    }
+
+    .grid-item {
+        background-color: var(--grid-bg);
+        color: var(--grid-text);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.6rem;
+        font-weight: bold;
+        border-radius: 8px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.08);
+        user-select: none; /* 防止滑鼠雙擊選取文字 */
+    }
+
+    /* 彈出視窗設計 */
+    .modal {
+        display: none; /* 預設隱藏 */
+        position: fixed;
+        top: 0; left: 0; width: 100%; height: 100%;
+        background-color: var(--modal-overlay);
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+        animation: fadeIn 0.3s ease;
+    }
+
+    .modal-content {
+        background-color: var(--modal-bg);
+        padding: 40px 50px;
+        border-radius: 16px;
+        text-align: center;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+    }
+
+    .modal-content h2 {
+        margin-top: 0;
+        color: var(--text-main);
+    }
+
+    #result-time {
+        font-size: 1.2rem;
+        margin: 15px 0;
+    }
+
+    .rank-text {
+        font-size: 2rem;
+        font-weight: bold;
+        color: var(--btn-stop); /* 用莫蘭迪粉強調稱號 */
+        margin: 20px 0 30px 0;
+    }
+
+    @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    /* 響應式：手機版稍微縮小方格 */
+    @media (max-width: 400px) {
+        .grid-container {
+            grid-template-columns: repeat(5, 55px);
+            grid-template-rows: repeat(5, 55px);
+        }
+        .grid-item {
+            font-size: 1.3rem;
+        }
+    }
+</style>
+</head>
+<body>
+
+    <h1>舒爾特方格</h1>
+    <div class="instructions">請依序找出 1 到 25 的數字</div>
+    
+    <div class="controls">
+        <div id="time-display">0.00 秒</div>
+        <button id="timer-btn">開始計時</button>
+    </div>
+
+    <!-- 5x5 遊戲方格容器 -->
+    <div id="grid" class="grid-container"></div>
+
+    <!-- 結果彈出視窗 -->
+    <div id="result-modal" class="modal">
+        <div class="modal-content">
+            <h2>挑戰結束！</h2>
+            <div id="result-time">耗時 0.00 秒</div>
+            <div id="result-rank" class="rank-text"></div>
+            <button id="restart-btn">重新開始</button>
+        </div>
+    </div>
+
+    <script>
+        const gridContainer = document.getElementById('grid');
+        const timerBtn = document.getElementById('timer-btn');
+        const timeDisplay = document.getElementById('time-display');
+        const modal = document.getElementById('result-modal');
+        const resultTimeDisplay = document.getElementById('result-time');
+        const resultRankDisplay = document.getElementById('result-rank');
+        const restartBtn = document.getElementById('restart-btn');
+
+        let numbers = [];
+        let isPlaying = false;
+        let startTime = 0;
+        let timerInterval;
+
+        // 洗牌演算法 (Fisher-Yates)
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        // 初始化/重設遊戲
+        function initGame() {
+            // 產生 1 到 25 的數字並打亂
+            numbers = Array.from({length: 25}, (_, i) => i + 1);
+            shuffle(numbers);
+
+            // 清空並重新渲染方格
+            gridContainer.innerHTML = '';
+            numbers.forEach(num => {
+                const div = document.createElement('div');
+                div.className = 'grid-item';
+                div.textContent = num;
+                gridContainer.appendChild(div);
+            });
+
+            // 重置計時與按鈕狀態
+            isPlaying = false;
+            clearInterval(timerInterval);
+            timeDisplay.textContent = '0.00 秒';
+            timerBtn.textContent = '開始計時';
+            timerBtn.classList.remove('playing');
+        }
+
+        // 更新計時器畫面
+        function updateTime() {
+            const currentTime = Date.now();
+            const elapsedTime = (currentTime - startTime) / 1000;
+            timeDisplay.textContent = elapsedTime.toFixed(2) + ' 秒';
+        }
+
+        // 計時按鈕邏輯
+        timerBtn.addEventListener('click', () => {
+            if (!isPlaying) {
+                // 第一次按下：開始計時
+                isPlaying = true;
+                startTime = Date.now();
+                timerInterval = setInterval(updateTime, 10); // 每 10 毫秒更新一次畫面
+                
+                timerBtn.textContent = '數完了！(停止計時)';
+                timerBtn.classList.add('playing'); // 改變按鈕顏色作為提示
+            } else {
+                // 第二次按下：停止計時並結算
+                isPlaying = false;
+                clearInterval(timerInterval);
+                const finalTime = (Date.now() - startTime) / 1000;
+                showResult(finalTime);
+            }
+        });
+
+        // 顯示結果與評價
+        function showResult(seconds) {
+            resultTimeDisplay.textContent = `耗時 ${seconds.toFixed(2)} 秒`;
+            
+            // 評價邏輯判斷
+            let rank = '';
+            if (seconds <= 10) {
+                rank = '王者';
+            } else if (seconds > 10 && seconds <= 20) {
+                rank = '強者';
+            } else if (seconds > 20 && seconds <= 30) {
+                rank = '凡人';
+            } else {
+                rank = 'Loser請加油...';
+            }
+            
+            resultRankDisplay.textContent = rank;
+            modal.style.display = 'flex'; // 顯示彈出視窗
+        }
+
+        // 重新開始按鈕邏輯
+        restartBtn.addEventListener('click', () => {
+            modal.style.display = 'none'; // 隱藏視窗
+            initGame(); // 重新洗牌並歸零時間
+        });
+
+        // 網頁載入時啟動第一次遊戲
+        initGame();
+    </script>
+</body>
+</html>
